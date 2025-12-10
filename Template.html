@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Template Selector Modal</title>
+<style>
+  :root{
+    --overlay-bg: rgba(0,0,0,0.45);
+    --card-bg: #fafafa;
+    --card-border: #e6e6e6;
+    --card-shadow: rgba(0,0,0,0.06);
+    --accent: #333;
+    --radius: 6px;
+    --modal-width: min(900px, 94vw);
+  }
+
+  body{ font-family: "Segoe UI", Roboto, Arial, sans-serif; margin:0; background:#fff; color:var(--accent); }
+
+  /* Template icon/button */
+  .template-btn{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:10px 14px;
+    border:1px solid #ddd;
+    background:white;
+    border-radius:8px;
+    cursor:pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    user-select:none;
+  }
+  .template-btn svg{ width:22px; height:22px; opacity:0.9; }
+
+  /* Overlay & modal */
+  .modal-overlay{
+    position:fixed;
+    inset:0;
+    display:none; /* shown by [data-open="true"] */
+    align-items:center;
+    justify-content:center;
+    background:var(--overlay-bg);
+    z-index:1000;
+    padding:20px;
+  }
+  .modal-overlay[data-open="true"]{ display:flex; }
+
+  .modal {
+    width:var(--modal-width);
+    max-height:86vh;
+    overflow:auto;
+    background:linear-gradient(#fff,#fbfbfb);
+    border-radius:10px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.18);
+    padding:34px 36px 28px;
+    position:relative;
+    border:1px solid #e9e9e9;
+  }
+
+  .modal .close-btn{
+    position:absolute;
+    right:18px;
+    top:18px;
+    border:0;
+    background:transparent;
+    font-size:20px;
+    cursor:pointer;
+    padding:6px;
+    line-height:1;
+  }
+
+  .modal .header{
+    text-align:center;
+    margin-bottom:22px;
+  }
+  .monitor-ico{
+    display:block;
+    width:68px;
+    margin:0 auto 6px;
+    opacity:0.65;
+  }
+  .modal h1{
+    margin:8px 0 0;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size:34px;
+    font-weight:400;
+    letter-spacing:1px;
+    color:#2f2f2f;
+  }
+
+  /* Cards grid */
+  .cards{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:22px;
+    margin-top:22px;
+  }
+
+  .card{
+    background:var(--card-bg);
+    border:1px solid var(--card-border);
+    border-radius:8px;
+    padding:28px 18px;
+    text-align:center;
+    min-height:110px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow: 0 8px 18px var(--card-shadow);
+    cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;
+    user-select:none;
+  }
+  .card:hover{ transform:translateY(-6px); box-shadow: 0 18px 30px rgba(0,0,0,0.08); }
+  .card:focus { outline:3px solid rgba(60,120,240,0.15); outline-offset:3px; }
+  .card span{ font-size:16px; color:#222; }
+
+  /* responsive */
+  @media (max-width:700px){
+    .cards{ grid-template-columns:repeat(2,1fr); gap:14px; }
+    .modal{ padding:22px; }
+    .modal h1{ font-size:26px; }
+  }
+  @media (max-width:420px){
+    .cards{ grid-template-columns:1fr; gap:12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Example icon/button that opens the templates modal -->
+<button id="openTemplates" class="template-btn" aria-haspopup="dialog" aria-controls="templateModal">
+  <!-- small monitor icon -->
+  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="3" y="3" width="18" height="12" rx="1.5" stroke="#333" stroke-width="1.2"/>
+    <rect x="8.5" y="16" width="7" height="1.6" rx="0.8" fill="#333"/>
+  </svg>
+  <span>Choose Template</span>
+</button>
+
+<!-- Modal overlay -->
+<div class="modal-overlay" id="templateModal" role="dialog" aria-modal="true" aria-labelledby="templTitle" data-open="false">
+  <div class="modal" role="document">
+    <button class="close-btn" id="closeModal" aria-label="Close templates">✕</button>
+
+    <div class="header">
+      <!-- monitor illustration to match screenshot -->
+      <svg class="monitor-ico" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="6" y="6" width="52" height="34" rx="3" stroke="#bbb" stroke-width="2"/>
+        <rect x="24" y="46" width="16" height="2.8" rx="1" fill="#bbb"/>
+        <rect x="30" y="38" width="4" height="8" rx="1" fill="#ddd"/>
+      </svg>
+
+      <h1 id="templTitle">Select Template</h1>
+    </div>
+
+    <div class="cards" role="list">
+      <button class="card" data-template="Template 1" role="listitem"> <span>Template 1</span> </button>
+      <button class="card" data-template="Template 2" role="listitem"> <span>Template 2</span> </button>
+      <button class="card" data-template="Template 3" role="listitem"> <span>Template 3</span> </button>
+      <button class="card" data-template="Template 4" role="listitem"> <span>Template 4</span> </button>
+      <button class="card" data-template="Template 5" role="listitem"> <span>Template 5</span> </button>
+      <button class="card" data-template="Custom" role="listitem"> <span>Custom</span> </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  const openBtn = document.getElementById('openTemplates');
+  const overlay = document.getElementById('templateModal');
+  const closeBtn = document.getElementById('closeModal');
+  const firstFocusableSelector = '.card';
+  let lastFocused = null;
+
+  function openModal(){
+    lastFocused = document.activeElement;
+    overlay.dataset.open = "true";
+    overlay.setAttribute('aria-hidden', 'false');
+    // focus first card
+    const first = overlay.querySelector(firstFocusableSelector);
+    if(first) first.focus();
+    // simple trap: focus stays inside overlay on Tab
+    document.addEventListener('focus', enforceFocus, true);
+    document.addEventListener('keydown', handleKeyDown);
+  }
+
+  function closeModal(){
+    overlay.dataset.open = "false";
+    overlay.setAttribute('aria-hidden', 'true');
+    document.removeEventListener('focus', enforceFocus, true);
+    document.removeEventListener('keydown', handleKeyDown);
+    if(lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
+  }
+
+  function enforceFocus(e){
+    if(!overlay.dataset.open) return;
+    if(!overlay.contains(e.target)){
+      e.stopPropagation();
+      overlay.querySelector(firstFocusableSelector)?.focus();
+    }
+  }
+
+  function handleKeyDown(e){
+    if(e.key === 'Escape') {
+      closeModal();
+    }
+    // Optional: handle Enter on focused card
+    if(e.key === 'Enter' && document.activeElement.classList.contains('card')){
+      document.activeElement.click();
+    }
+  }
+
+  openBtn.addEventListener('click', openModal);
+  closeBtn.addEventListener('click', closeModal);
+
+  // click outside modal to close (click overlay background)
+  overlay.addEventListener('click', function(e){
+    if(e.target === overlay) closeModal();
+  });
+
+  // card click handler
+  overlay.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('click', function(){
+      const tpl = this.dataset.template;
+      // Replace the next line with your own action (navigate, apply template, AJAX, etc.)
+      console.log('Template chosen:', tpl);
+
+      // Example: close the modal after choose
+      closeModal();
+    });
+  });
+
+})();
+</script>
+</body>
+</html>

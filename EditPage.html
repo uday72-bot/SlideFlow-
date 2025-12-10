@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SlideFlow-Editing Page by AnalytIQ & Designers</title>
+<link rel="stylesheet" href="style2.css">
+ </head>
+<body>
+  <header>
+    <div class="header-left">
+      <a href="SlideFlow.html" class="btn btn-ghost" >← Home</a>
+      <div style="width:1px;height:24px;background:rgba(16,20,24,0.06);border-radius:2px;"></div>
+
+      <div class="logo" >
+         <div class="logo-text">SlideFlow</div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <button class=" btn-outline" type="button">🗑 Delete</button>
+      <button class=" btn-outline" type="button">▶ Preview</button>
+      <button class=" btn-outline" type="button">⬇ Download</button>
+      <button class=" btn-primary" type="button">Save</button>
+    </div>
+  </header>
+
+
+  <div class="editor-container" aria-hidden="true">
+    
+    <aside class="toolbar" >
+      <div class="tool-btn" title="Text">
+        <div class="tool-icon">T</div>
+        <div class="tool-label">Text</div>
+      </div>
+
+      <div class="tool-btn" title="Image">
+        <div class="tool-icon">🖼</div>
+        <div class="tool-label">Image</div>
+      </div>
+
+      <div class="tool-btn" title="Shapes">
+        <div class="tool-icon">▭</div>
+        <div class="tool-label">Shapes</div>
+      </div>
+
+      <hr class="toolbar-sep">
+
+      <div class="tool-btn" id="openTemplatesBtn" title="Templates">
+        <div class="tool-icon">📑</div>
+        <div class="tool-label">Templates</div>
+      </div>
+
+      <div class="tool-btn" title="Schedule">
+        <div class="tool-icon">🕒</div>
+        <div class="tool-label">Schedule</div>
+      </div>
+
+      <div class="tool-btn" title="Animation">
+        <div class="tool-icon">✨</div>
+        <div class="tool-label">Animation</div>
+      </div>
+    </aside>
+
+    
+    <main class="canvas-area" aria-hidden="true">
+      <div class="canvas-wrapper" role="region" aria-label="Canvas mockup">
+        <div class="canvas-mock"></div>
+      </div>
+    </main>
+    <aside class="side-panel" >
+      <div class="panel-section">
+        <div class="panel-title">Shapes</div>
+        <div class="property-label">Add a shape </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="padding:8px 12px; border-radius:8px; background:#fff; border:var(--glass-border); font-weight:600;">▭ Rectangle</div>
+          <div style="padding:8px 12px; border-radius:8px; background:#fff; border:var(--glass-border); font-weight:600;">● Circle</div>
+          <div style="padding:8px 12px; border-radius:8px; background:#fff; border:var(--glass-border); font-weight:600;">▲ Triangle</div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title">Templates</div>
+        <div class="property-label">Select a template </div>
+       
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title">Animations</div>
+        <div class="property-label">Preview animation</div>
+        <select>
+          <option>None</option>
+          <option>Fade In</option>
+          <option>Slide In</option>
+          <option>Zoom In</option>
+        </select>
+      </div>
+    </aside>
+  </div>
+
+  <div class="modal-overlay" id="templateModal" data-open="false">
+  <div class="modal">
+    <button class="close-btn" id="closeModal">✕</button>
+    <h2>Select Template</h2>
+    <div class="cards">
+      <div class="card" data-template="Template 1">Template 1</div>
+      <div class="card" data-template="Template 2">Template 2</div>
+      <div class="card" data-template="Template 3">Template 3</div>
+      <div class="card" data-template="Template 4">Template 4</div>
+    </div>
+  </div>
+</div>
+<script>
+/* SlideFlow editor script - plain vanilla JS
+   Adds drag, resize, add text/image/shape, templates, preview, save, download, delete.
+   Paste this whole block into your edit.html (replace prior small script).
+*/
+
+document.addEventListener('DOMContentLoaded', function () {
+  // Elements from DOM
+  const canvas = document.querySelector('.canvas-mock');
+  const openTemplatesBtn = document.getElementById('openTemplatesBtn');
+  const overlay = document.getElementById('templateModal');
+  const closeBtn = document.getElementById('closeModal');
+  const templateCards = overlay ? overlay.querySelectorAll('.card') : [];
+  const featuresSelect = document.querySelector('.panel-section select'); // animation select
+  const toolButtons = document.querySelectorAll('.toolbar .tool-btn');
+  const sidePanel = document.querySelector('.side-panel');
+  const headerRight = document.querySelector('header .header-right');
+  const headerButtons = headerRight ? headerRight.querySelectorAll('button') : [];
+
+  // Header buttons mapping (your header has: Delete, Preview, Download, Save)
+  const btnDelete = headerButtons[0];
+  const btnPreview = headerButtons[1];
+  const btnDownload = headerButtons[2];
+  const btnSave = headerButtons[3];
+
+  // Keep track of elements and selection
+  let selectedEl = null;
+  let zIndexCounter = 2;
+
+  // Basic util
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // Create canvas container if not present
+  if (!canvas) {
+    console.error('Canvas area .canvas-mock not found.');
+    return;
+  }
+  // Ensure canvas has position:relative for absolute children
+  canvas.style.position = canvas.style.position || 'relative';
+  canvas.style.minHeight = canvas.style.minHeight || '360px';
+
+  /* ---------- Element factory ---------- */
+  function createCanvasItem({ type='text', left=20, top=20, width=220, height=80, text='New text', src='', shape='rect', animation='None' } = {}) {
+    const item = document.createElement('div');
+    item.className = 'canvas-item';
+    item.setAttribute('data-type', type);
+    item.setAttribute('data-animation', animation || 'None');
+    item.style.position = 'absolute';
+    item.style.left = left + 'px';
+    item.style.top = top + 'px';
+    item.style.width = width + 'px';
+    item.style.height = height + 'px';
+    item.style.zIndex = ++zIndexCounter;
+    item.style.cursor = 'move';
+    item.style.userSelect = 'none';
+    item.style.display = 'flex';
+    item.style.alignItems = 'center';
+    item.style.justifyContent = 'center';
+    item.style.boxSizing = 'border-box';
+
+    // base visuals (kept neutral so your stylesheet controls look)
+    item.style.background = 'transparent';
+
+    if (type === 'text') {
+      const t = document.createElement('div');
+      t.className = 'cf-text';
+      t.contentEditable = true;
+      t.innerText = text;
+      t.style.width = '100%';
+      t.style.height = '100%';
+      t.style.padding = '6px 10px';
+      t.style.color = '#111';
+      t.style.fontSize = '16px';
+      t.style.outline = 'none';
+      t.style.cursor = 'text';
+      item.appendChild(t);
+    } else if (type === 'image') {
+      const img = document.createElement('img');
+      img.src = src || '';
+      img.style.maxWidth = '100%';
+      img.style.maxHeight = '100%';
+      img.style.display = 'block';
+      img.style.objectFit = 'contain';
+      img.style.pointerEvents = 'none';
+      item.appendChild(img);
+    } else if (type === 'shape') {
+      const s = document.createElement('div');
+      s.className = 'cf-shape';
+      s.style.width = '100%';
+      s.style.height = '100%';
+      s.style.display = 'block';
+      if (shape === 'rect') {
+        s.style.background = 'rgba(122,60,255,0.85)';
+      } else if (shape === 'circle') {
+        s.style.background = 'rgba(122,60,255,0.85)';
+        s.style.borderRadius = '50%';
+      } else if (shape === 'triangle') {
+        // triangle via clip-path
+        s.style.background = 'transparent';
+        s.style.width = '100%';
+        s.style.height = '100%';
+        s.style.position = 'relative';
+        s.style.pointerEvents = 'none';
+        const tri = document.createElement('div');
+        tri.style.width = '0';
+        tri.style.height = '0';
+        tri.style.borderLeft = (width/2)+'px solid transparent';
+        tri.style.borderRight = (width/2)+'px solid transparent';
+        tri.style.borderBottom = height+'px solid rgba(122,60,255,0.85)';
+        tri.style.position = 'absolute';
+        tri.style.left = '50%';
+        tri.style.transform = 'translateX(-50%)';
+        s.appendChild(tri);
+      }
+      item.appendChild(s);
+    }
+
+    // selection outline (inline styles so we don't touch user's CSS file)
+    item.style.transition = 'box-shadow 160ms, transform 160ms';
+
+    // add resize handle
+    const resizeHandle = document.createElement('div');
+    resizeHandle.className = 'resize-handle';
+    resizeHandle.style.width = '12px';
+    resizeHandle.style.height = '12px';
+    resizeHandle.style.position = 'absolute';
+    resizeHandle.style.right = '6px';
+    resizeHandle.style.bottom = '6px';
+    resizeHandle.style.borderRadius = '2px';
+    resizeHandle.style.background = 'rgba(255,255,255,0.9)';
+    resizeHandle.style.cursor = 'nwse-resize';
+    resizeHandle.style.display = 'none';
+    item.appendChild(resizeHandle);
+
+    // attach handlers
+    makeDraggableResizable(item, resizeHandle);
+
+    // when clicked select
+    item.addEventListener('mousedown', function (ev) {
+      ev.stopPropagation();
+      selectElement(item);
+    });
+
+    // double click to edit text
+    item.addEventListener('dblclick', function () {
+      const t = item.querySelector('.cf-text');
+      if (t) { t.focus(); placeCaretAtEnd(t); }
+    });
+
+    canvas.appendChild(item);
+    selectElement(item);
+    return item;
+  }
+
+  /* ---------- Selection ---------- */
+  function clearSelection() {
+    if (!selectedEl) return;
+    selectedEl.style.boxShadow = '';
+    const handle = selectedEl.querySelector('.resize-handle');
+    if (handle) handle.style.display = 'none';
+    selectedEl = null;
+  }
+
+  function selectElement(el) {
+    if (selectedEl === el) return;
+    clearSelection();
+    selectedEl = el;
+    // visual highlight - inline so styles remain untouched
+    selectedEl.style.boxShadow = '0 6px 20px rgba(122,60,255,0.25)';
+    const handle = selectedEl.querySelector('.resize-handle');
+    if (handle) handle.style.display = 'block';
+    // bring to top
+    selectedEl.style.zIndex = ++zIndexCounter;
+    // show details in side panel if needed (not changing styles)
+    const anim = selectedEl.getAttribute('data-animation') || 'None';
+    if (featuresSelect) featuresSelect.value = anim;
+  }
+
+  // utility to place caret at end for editable text
+  function placeCaretAtEnd(el) {
+    el.focus();
+    if (typeof window.getSelection != "undefined" && typeof document.createRange != "undefined") {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+
+  /* ---------- Drag + Resize Implementation ---------- */
+  function makeDraggableResizable(el, handle) {
+    // Dragging
+    let isDragging = false;
+    let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+
+    el.addEventListener('mousedown', function (e) {
+      // ignore when clicking resize handle
+      if (e.target === handle || e.target.classList.contains('resize-handle')) return;
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      startLeft = parseFloat(el.style.left) || el.offsetLeft;
+      startTop = parseFloat(el.style.top) || el.offsetTop;
+      document.addEventListener('mousemove', dragMove);
+      document.addEventListener('mouseup', dragEnd);
+      // bring front
+      el.style.zIndex = ++zIndexCounter;
+    });
+
+    function dragMove(e) {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      let nx = startLeft + dx;
+      let ny = startTop + dy;
+      // clamp inside canvas boundary
+      const rect = canvas.getBoundingClientRect();
+      nx = clamp(nx, 0, rect.width - el.offsetWidth);
+      ny = clamp(ny, 0, rect.height - el.offsetHeight);
+      el.style.left = nx + 'px';
+      el.style.top = ny + 'px';
+    }
+    function dragEnd() {
+      isDragging = false;
+      document.removeEventListener('mousemove', dragMove);
+      document.removeEventListener('mouseup', dragEnd);
+    }
+
+    // Resizing
+    let isResizing = false;
+    let rStartX = 0, rStartY = 0, rStartW = 0, rStartH = 0;
+
+    handle.addEventListener('mousedown', function (e) {
+      e.stopPropagation();
+      isResizing = true;
+      rStartX = e.clientX;
+      rStartY = e.clientY;
+      rStartW = el.offsetWidth;
+      rStartH = el.offsetHeight;
+      document.addEventListener('mousemove', resizeMove);
+      document.addEventListener('mouseup', resizeEnd);
+      el.style.zIndex = ++zIndexCounter;
+    });
+
+    function resizeMove(e) {
+      if (!isResizing) return;
+      const dx = e.clientX - rStartX;
+      const dy = e.clientY - rStartY;
+      let nw = Math.max(30, rStartW + dx);
+      let nh = Math.max(20, rStartH + dy);
+      // clamp max to canvas
+      const rect = canvas.getBoundingClientRect();
+      nw = clamp(nw, 20, rect.width - (parseFloat(el.style.left) || el.offsetLeft));
+      nh = clamp(nh, 20, rect.height - (parseFloat(el.style.top) || el.offsetTop));
+      el.style.width = nw + 'px';
+      el.style.height = nh + 'px';
+      // if triangle shape, adjust internal triangle size (best-effort)
+      const tri = el.querySelector('.cf-shape > div');
+      if (tri) {
+        tri.style.borderLeft = (nw/2) + 'px solid transparent';
+        tri.style.borderRight = (nw/2) + 'px solid transparent';
+        tri.style.borderBottom = nh + 'px solid rgba(122,60,255,0.85)';
+      }
+    }
+
+    function resizeEnd() {
+      isResizing = false;
+      document.removeEventListener('mousemove', resizeMove);
+      document.removeEventListener('mouseup', resizeEnd);
+    }
+  }
+
+  /* ---------- Toolbar actions ---------- */
+  toolButtons.forEach(btn => {
+    const t = (btn.querySelector('.tool-label') || btn).innerText.trim().toLowerCase();
+    btn.addEventListener('click', () => {
+      if (t.includes('text')) {
+        // add text
+        createCanvasItem({ type: 'text', left: 40, top: 40, width: 240, height: 80, text: 'Double-click to edit' });
+      } else if (t.includes('image')) {
+        // open file picker
+        const fi = document.createElement('input');
+        fi.type = 'file';
+        fi.accept = 'image/*';
+        fi.onchange = () => {
+          const file = fi.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            createCanvasItem({ type: 'image', left: 40, top: 40, width: 320, height: 180, src: reader.result });
+          };
+          reader.readAsDataURL(file);
+        };
+        fi.click();
+      } else if (t.includes('shapes') || t.includes('shape')) {
+        // open a small chooser via prompt (simple student-style)
+        const choice = prompt('Shape? (rect / circle / triangle)', 'rect');
+        const sh = (choice || 'rect').toLowerCase();
+        createCanvasItem({ type: 'shape', left: 50, top: 50, width: 160, height: 120, shape: sh });
+      } else if (t.includes('templates')) {
+        // open modal (overlay already controlled by earlier script; just toggle here)
+        if (overlay) overlay.dataset.open = 'true';
+      } else if (t.includes('schedule')) {
+        alert('Schedule tool (placeholder) — build scheduling UI here.');
+      } else if (t.includes('animation')) {
+        alert('Use the right-side animation select to assign animations to selected elements.');
+      }
+    });
+  });
+
+  /* ---------- Templates modal ---------- */
+  if (openTemplatesBtn) {
+    openTemplatesBtn.addEventListener('click', () => {
+      if (overlay) overlay.dataset.open = 'true';
+    });
+  }
+  if (closeBtn) closeBtn.addEventListener('click', () => overlay.dataset.open = 'false');
+  if (overlay) {
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.dataset.open = 'false'; });
+  }
+  templateCards.forEach(card => {
+    card.addEventListener('click', () => {
+      const t = card.dataset.template || card.innerText || 'Template';
+      // Simple templates: insert different sets based on name
+      if (t.toLowerCase().includes('1')) {
+        // Template 1: Big image + title
+        createCanvasItem({ type: 'image', left: 40, top: 20, width: 420, height: 220, src: 'https://via.placeholder.com/640x360.png?text=Template+Image' });
+        createCanvasItem({ type: 'text', left: 60, top: 250, width: 360, height: 60, text: 'Big headline here' });
+      } else if (t.toLowerCase().includes('2')) {
+        // Template 2: Two columns text
+        createCanvasItem({ type: 'text', left: 40, top: 40, width: 220, height: 140, text: 'Left column text' });
+        createCanvasItem({ type: 'text', left: 280, top: 40, width: 220, height: 140, text: 'Right column text' });
+      } else if (t.toLowerCase().includes('3')) {
+        createCanvasItem({ type: 'shape', left: 60, top: 60, width: 220, height: 120, shape: 'rect' });
+        createCanvasItem({ type: 'text', left: 80, top: 80, width: 180, height: 60, text: 'Caption' });
+      } else {
+        // fallback small card
+        createCanvasItem({ type: 'text', left: 60, top: 60, width: 200, height: 80, text: 'Template ' + t });
+      }
+      if (overlay) overlay.dataset.open = 'false';
+    });
+  });
+
+  /* ---------- Animation assignment & preview ---------- */
+  if (featuresSelect) {
+    featuresSelect.addEventListener('change', () => {
+      if (!selectedEl) return;
+      const val = featuresSelect.value || 'None';
+      selectedEl.setAttribute('data-animation', val);
+      // reflect selection (no style changes beyond temporarily)
+    });
+  }
+
+  if (btnPreview) {
+    btnPreview.addEventListener('click', () => {
+      // apply animations to selected element or to all if none selected
+      const applyTo = selectedEl ? [selectedEl] : Array.from(canvas.querySelectorAll('.canvas-item'));
+      const anim = featuresSelect ? featuresSelect.value : 'None';
+      applyTo.forEach(el => {
+        const name = el.getAttribute('data-animation') || anim || 'None';
+        playAnimation(el, name);
+      });
+    });
+  }
+
+  function playAnimation(el, name) {
+    // simple CSS animation classes created inline
+    const animMap = {
+      'Fade In': [{opacityFrom:0, opacityTo:1, transformFrom:'translateY(12px)', transformTo:'none'}, 800],
+      'Slide In': [{opacityFrom:0, opacityTo:1, transformFrom:'translateX(-40px)', transformTo:'none'}, 700],
+      'Zoom In': [{opacityFrom:0, opacityTo:1, transformFrom:'scale(0.7)', transformTo:'none'}, 700],
+      'None': [null, 0]
+    };
+    const a = animMap[name] || animMap['Fade In'];
+    if (!a[0]) return;
+    const cfg = a[0];
+    const duration = a[1];
+    el.style.transition = `transform ${duration}ms ease, opacity ${duration}ms ease`;
+    el.style.opacity = cfg.opacityFrom;
+    el.style.transform = cfg.transformFrom;
+    // trigger
+    requestAnimationFrame(() => {
+      el.style.opacity = cfg.opacityTo;
+      el.style.transform = cfg.transformTo;
+      // revert transition after done to let user set new transitions later
+      setTimeout(() => { el.style.transition = ''; }, duration + 30);
+    });
+  }
+
+  /* ---------- Delete / Save / Download ---------- */
+  if (btnDelete) {
+    btnDelete.addEventListener('click', () => {
+      if (!selectedEl) { alert('Select an element to delete'); return; }
+      selectedEl.remove();
+      selectedEl = null;
+    });
+  }
+
+  if (btnSave) {
+    btnSave.addEventListener('click', () => {
+      // gather items as JSON
+      const items = Array.from(canvas.querySelectorAll('.canvas-item')).map(el => {
+        const rect = el.getBoundingClientRect();
+        const canvasRect = canvas.getBoundingClientRect();
+        const left = parseFloat(el.style.left) || (rect.left - canvasRect.left);
+        const top = parseFloat(el.style.top) || (rect.top - canvasRect.top);
+        const w = parseFloat(el.style.width) || rect.width;
+        const h = parseFloat(el.style.height) || rect.height;
+        const type = el.getAttribute('data-type') || 'text';
+        const animation = el.getAttribute('data-animation') || 'None';
+        let payload = { type, left, top, width: w, height: h, animation };
+        if (type === 'text') payload.text = (el.querySelector('.cf-text') || {}).innerText || '';
+        if (type === 'image') payload.src = (el.querySelector('img') || {}).src || '';
+        if (type === 'shape') {
+          // detect triangle by inner div presence
+          const tri = el.querySelector('.cf-shape > div');
+          payload.shape = tri ? 'triangle' : ((el.querySelector('.cf-shape') && getComputedStyle(el.querySelector('.cf-shape')).borderRadius === '50%') ? 'circle' : 'rect');
+        }
+        return payload;
+      });
+      const data = { created: new Date().toISOString(), items };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'slideflow-canvas.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+  }
+
+  if (btnDownload) {
+    btnDownload.addEventListener('click', () => {
+      // Produce a simple HTML snapshot of the canvas content and download it
+      const rect = canvas.getBoundingClientRect();
+      const width = rect.width;
+      const height = rect.height;
+      // Build HTML snapshot
+      let inner = '';
+      canvas.querySelectorAll('.canvas-item').forEach(el => {
+        const left = el.style.left || el.offsetLeft + 'px';
+        const top = el.style.top || el.offsetTop + 'px';
+        const w = el.style.width || el.offsetWidth + 'px';
+        const h = el.style.height || el.offsetHeight + 'px';
+        const type = el.getAttribute('data-type');
+        let content = '';
+        if (type === 'text') content = `<div style="padding:6px 10px;text-align:center;">${(el.querySelector('.cf-text')||{}).innerHTML || ''}</div>`;
+        if (type === 'image') {
+          const src = (el.querySelector('img')||{}).src || '';
+          content = `<img src="${src}" style="width:100%;height:100%;object-fit:contain" />`;
+        }
+        if (type === 'shape') {
+          // a simple colored rect snapshot
+          const tri = el.querySelector('.cf-shape > div');
+          if (tri) {
+            content = `<div style="width:100%;height:100%;background:transparent"><svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,0 100,100 0,100" style="fill:rgb(122,60,255)"/></svg></div>`;
+          } else {
+            const isCircle = getComputedStyle(el.querySelector('.cf-shape')||{}).borderRadius === '50%';
+            if (isCircle) content = `<div style="width:100%;height:100%;border-radius:50%;background:rgb(122,60,255)"></div>`;
+            else content = `<div style="width:100%;height:100%;background:rgb(122,60,255)"></div>`;
+          }
+        }
+        // encode style attributes
+        inner += `<div style="position:absolute; left:${left}; top:${top}; width:${w}; height:${h};">${content}</div>`;
+      });
+
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>SlideFlow Snapshot</title></head><body style="margin:0;background:#fff">${inner}</body></html>`;
+      const blob = new Blob([html], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'slideflow-snapshot.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+  }
+
+  /* ---------- Keyboard handlers ---------- */
+  document.addEventListener('keydown', (e) => {
+    if (!selectedEl) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      selectedEl.remove();
+      selectedEl = null;
+    }
+  });
+
+  // click outside canvas -> deselect
+  document.addEventListener('mousedown', (e) => {
+    if (!canvas.contains(e.target)) {
+      clearSelection();
+    }
+  });
+
+  /* ---------- Initialization: sample starter content ---------- */
+  // If canvas is empty, add a sample element slightly centered
+  if (!canvas.querySelector('.canvas-item')) {
+    createCanvasItem({ type:'text', left:40, top:20, width:300, height:80, text:'Welcome to SlideFlow Editor' });
+    createCanvasItem({ type:'shape', left:380, top:40, width:160, height:110, shape:'rect' });
+  }
+
+  /* ---------- helper: serialize current canvas state (exposed) ---------- */
+  window.__getCanvasState = function(){
+    return Array.from(canvas.querySelectorAll('.canvas-item')).map(el => {
+      return {
+        type: el.getAttribute('data-type'),
+        left: el.style.left,
+        top: el.style.top,
+        width: el.style.width,
+        height: el.style.height,
+        animation: el.getAttribute('data-animation'),
+        text: el.querySelector('.cf-text') ? el.querySelector('.cf-text').innerText : undefined,
+        src: el.querySelector('img') ? el.querySelector('img').src : undefined
+      };
+    });
+  };
+
+  // small helper to avoid accidental text selection during drag
+  document.addEventListener('dragstart', e => e.preventDefault());
+
+}); // DOMContentLoaded
+
+</script>
+
+</body>
+</html>
